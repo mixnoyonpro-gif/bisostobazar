@@ -33,18 +33,12 @@ const firebaseConfig = {
 };
 const DB = "https://bisosto-bazar-default-rtdb.asia-southeast1.firebasedatabase.app";
 const KEY = firebaseConfig.apiKey;
-/* Realtime Database > Rules (ADMIN_UID bodlan):
-{"rules":{
-"products":{".read":true,".write":"auth.uid==='ADMIN_UID'"},
-"img":{".read":true,".write":"auth.uid==='ADMIN_UID'"},
-"settings":{".read":true,".write":"auth.uid==='ADMIN_UID'"},
-"orders":{".read":"auth.uid==='ADMIN_UID'","$id":{".read":"auth!=null && data.child('uid').val()===auth.uid",".write":"!data.exists() || auth.uid==='ADMIN_UID'",".validate":"newData.hasChildren(['name','phone','items']) && (!newData.hasChild('uid') || newData.child('uid').val()===auth.uid || auth.uid==='ADMIN_UID')"}},
-"my":{"$uid":{".read":"auth.uid===$uid",".write":"auth.uid===$uid"}}}}
-*/
+// Database rules: database.rules.json
 const AUTH_DOMAIN = firebaseConfig.authDomain;
 const demo = !DB;
+const ADMIN_EMAIL='noyonhowlader.official@gmail.com'
 let user=null,fa=null,gauth=null
-function setUser(u){user=u;$('#al').textContent=u?'আমার অ্যাকাউন্ট':'লগইন';if(u||location.hash=='#account')route()}
+function setUser(u){user=u;$('#al').textContent=u?'আমার অ্যাকাউন্ট':'লগইন';if(u||['#account','#admin'].includes(location.hash))route()}
 async function initAuth(){
   if(!KEY||!AUTH_DOMAIN)return
   const v='https://www.gstatic.com/firebasejs/10.14.1/'
@@ -61,12 +55,14 @@ async function login(){
     alert('Firebase Authentication এখনো প্রস্তুত হচ্ছে। কয়েক সেকেন্ড পর আবার চেষ্টা করুন। Firebase Console-এ Google provider Enable এবং Vercel domain Authorized আছে কি না পরীক্ষা করুন।')
     return
   }
-  const provider=new fa.GoogleAuthProvider()
+  const provider=new fa.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'})
   try{await fa.signInWithPopup(gauth,provider)}
   catch(err){
-    if(['auth/popup-blocked','auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(err?.code)){
-      try{await fa.signInWithRedirect(gauth,provider)}catch{alert('Google লগইন শুরু করা যায়নি। Authorized domains এবং Firebase config পরীক্ষা করুন।')}
-    }else alert('Google লগইন হয়নি: '+(err?.code||'আবার চেষ্টা করুন'))
+    const why={'auth/unauthorized-domain':`Firebase > Authentication > Settings > Authorized domains-এ ${location.hostname} যোগ করুন।`,
+      'auth/operation-not-allowed':'Firebase > Authentication > Sign-in method-এ Google চালু করুন।',
+      'auth/popup-blocked':'ব্রাউজার popup আটকে দিয়েছে। Chrome-এ খুলে popup অনুমতি দিন।',
+      'auth/popup-closed-by-user':'লগইন শেষ হওয়ার আগে উইন্ডো বন্ধ হয়েছে।'}[err?.code]||''
+    alert('লগইন হয়নি ('+(err?.code||err)+')। '+why)
   }
 }
 async function logout(){if(fa&&gauth)await fa.signOut(gauth);setUser(null)}
@@ -163,8 +159,10 @@ function shrink(file){return new Promise((ok,no)=>{const i=new Image,u=URL.creat
   i.onload=()=>{const k=Math.min(1,600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.72))}
   i.onerror=no;i.src=u})}
 async function admin(){
-  if(!demo&&!token){m.innerHTML='<form id="f"><h2>Admin login</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required><button>Log in</button></form>'
-    $('#f').onsubmit=async e=>{e.preventDefault();const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+KEY,{method:'POST',body:JSON.stringify({...Object.fromEntries(new FormData(e.target)),returnSecureToken:true})}).then(r=>r.json());r.idToken?(token=r.idToken,route()):alert('Login failed')};return}
+  if(!demo){
+    if(!user){m.innerHTML=`<div class="n"><h2>Admin login</h2>${gbtn}</div>`;return}
+    if(user.email!==ADMIN_EMAIL){m.innerHTML=`<div class="n"><p>${esc(user.email)} অ্যাডমিন নয়।</p><button onclick="logout()">লগআউট</button></div>`;return}
+  }
   const O=Object.entries(await db('orders')||{}).sort((a,b)=>b[1].at-a[1].at)
   const fields=(p={})=>[['name','Name'],['price','Price','number'],['stock','Stock','number'],['desc','Description']].map(([k,h,t])=>`<input name="${k}" type="${t||'text'}" placeholder="${h}" value="${esc(p[k])}" ${k=='desc'?'':'required'}>`).join('')+`<select name="category" required>${['মুদি','মধু','তেল','চাল'].map(c=>`<option value="${c}" ${p.category==c?'selected':''}>${c}</option>`).join('')}</select>`
   m.innerHTML=`${demo?'<p><b>Demo mode:</b> data shudhu ei phone-e thakbe. Firebase boshan.</p>':''}

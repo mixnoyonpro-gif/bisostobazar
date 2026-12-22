@@ -1,0 +1,30 @@
+{
+ "rules": {
+  "products": {
+   ".read": true,
+   ".write": "auth!=null && auth.token.email==='noyonhowlader.official@gmail.com' && auth.token.email_verified===true"
+  },
+  "img": {
+   ".read": true,
+   ".write": "auth!=null && auth.token.email==='noyonhowlader.official@gmail.com' && auth.token.email_verified===true"
+  },
+  "settings": {
+   ".read": true,
+   ".write": "auth!=null && auth.token.email==='noyonhowlader.official@gmail.com' && auth.token.email_verified===true"
+  },
+  "orders": {
+   ".read": "auth!=null && auth.token.email==='noyonhowlader.official@gmail.com' && auth.token.email_verified===true",
+   "$id": {
+    ".read": "auth!=null && data.child('uid').val()===auth.uid",
+    ".write": "!data.exists() || (auth!=null && auth.token.email==='noyonhowlader.official@gmail.com' && auth.token.email_verified===true)",
+    ".validate": "newData.hasChildren(['name','phone','items']) && (!newData.hasChild('uid') || (auth!=null && newData.child('uid').val()===auth.uid) || (auth!=null && auth.token.email==='noyonhowlader.official@gmail.com' && auth.token.email_verified===true))"
+   }
+  },
+  "my": {
+   "$uid": {
+    ".read": "auth!=null && auth.uid===$uid",
+    ".write": "auth!=null && auth.uid===$uid"
+   }
+  }
+ }
+}
