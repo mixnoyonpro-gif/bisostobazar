@@ -124,7 +124,7 @@ const lines=()=>Object.entries(cart()).filter(([i])=>P[i]).map(([id,qty])=>({id,
 const price=p=>p.discount?`<del>৳${p.base}</del> <b>৳${p.price}</b><small class="save">৳${p.base-p.price} সাশ্রয় (${p.discount}% ছাড়)</small>`:`<b>৳${p.price}</b>`
 const card=([id,p])=>`<div class="card"><a href="#p/${id}">${p.discount?`<span class="off">-${p.discount}%</span>`:''}${img(id)}<div>${esc(p.name)}</div>${price(p)}</a>${buy(id,p)}</div>`
 function home(q=''){
-  const l=Object.entries(P).filter(([,p])=>(!cat||p.category==cat)&&p.name.toLowerCase().includes(q.toLowerCase()))
+  const l=Object.entries(P).filter(([,p])=>(!cat||(cat=='অফার'?p.discount:p.category==cat))&&p.name.toLowerCase().includes(q.toLowerCase()))
   const off=!cat&&!q?Object.entries(P).filter(([,p])=>p.discount).sort((a,b)=>b[1].discount-a[1].discount).slice(0,6):[]
   $('#offers').innerHTML=off.length?`<h2>🏷️ ডিসকাউন্ট অফার</h2><div class="grid">${off.map(card).join('')}</div><h2>সব পণ্য</h2>`:''
   $('#list').innerHTML=l.map(card).join('')||'<p>কোনো পণ্য নেই।</p>'
@@ -142,7 +142,7 @@ async function route(){
     if(page=='p'&&P[id]){const p=P[id];m.innerHTML=`<div class="product-detail">${img(id)}<h1>${esc(p.name)}</h1><div class="big">${price(p)}</div><p>${esc(p.desc||'')}</p><p>স্টক: ${+p.stock>0?'পাওয়া যাচ্ছে':'স্টক শেষ'}</p><div class="detail-actions"><button ${p.stock>0?'':'disabled'} onclick="orderNow('${id}')">অর্ডার করুন</button><button class="secondary-action" ${p.stock>0?'':'disabled'} onclick="add('${id}',1,this)">কার্টে যুক্ত করুন</button></div></div>`;return watch()}
     if(page=='cart')return checkout()
     const cats=[...new Set(Object.values(P).map(p=>p.category))]
-    m.innerHTML=`<input type="search" placeholder="পণ্য খুঁজুন" oninput="home(this.value)"><div class="chips">${['',...cats].map((c,i)=>`<button class="${c==cat?'on':''}" data-c="${esc(c)}">${esc(c)||'সব'}</button>`).join('')}</div><div id="offers"></div><div class="grid" id="list"></div>`
+    m.innerHTML=`<input type="search" placeholder="পণ্য খুঁজুন" oninput="home(this.value)"><div class="chips">${['','অফার',...cats].map((c,i)=>`<button class="${c==cat?'on':''}" data-c="${esc(c)}">${esc(c)||'সব'}</button>`).join('')}</div><div id="offers"></div><div class="grid" id="list"></div>`
     document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cat=b.dataset.c;document.querySelectorAll('[data-c]').forEach(x=>x.classList.toggle('on',x==b));home()});home()
   }catch{m.innerHTML='<p>লোড হয়নি। ইন্টারনেট ও Firebase setup দেখে আবার চেষ্টা করুন।</p>'}
 }
