@@ -1,7 +1,7 @@
 module.exports = async function handler(req,res){
- if(req.method==='GET')return res.status(200).json({TELEGRAM_BOT_TOKEN:!!process.env.TELEGRAM_BOT_TOKEN,TELEGRAM_CHAT_ID:!!process.env.TELEGRAM_CHAT_ID});
+ if(req.method==='GET')return res.status(200).json({9078123509:AAHB3pUAqMkAPPBQ5rI8H0xW2Dtul0Ftac8:!!process.env.9078123509:AAHB3pUAqMkAPPBQ5rI8H0xW2Dtul0Ftac8,6365293130:!!process.env.6365293130});
  if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
- const token=process.env.TELEGRAM_BOT_TOKEN,chat=process.env.TELEGRAM_CHAT_ID;
+ const token=process.env.9078123509:AAHB3pUAqMkAPPBQ5rI8H0xW2Dtul0Ftac8,chat=process.env.6365293130;
  if(!token||!chat)return res.status(503).json({error:'Telegram is not configured'});
  const {id,order,status}=req.body||{};
  let message='';
