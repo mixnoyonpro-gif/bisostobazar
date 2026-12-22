@@ -1,4 +1,5 @@
 module.exports = async function handler(req,res){
+ if(req.method==='GET')return res.status(200).json({TELEGRAM_BOT_TOKEN:!!process.env.TELEGRAM_BOT_TOKEN,TELEGRAM_CHAT_ID:!!process.env.TELEGRAM_CHAT_ID});
  if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
  const token=process.env.TELEGRAM_BOT_TOKEN,chat=process.env.TELEGRAM_CHAT_ID;
  if(!token||!chat)return res.status(503).json({error:'Telegram is not configured'});
