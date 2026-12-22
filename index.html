@@ -143,12 +143,13 @@ function statusBn(s){return ({Pending:'নতুন অর্ডার',Confirme
 function checkout(){
   const l=lines();if(!l.length){m.innerHTML='<p>কার্ট খালি। <a href="#">পণ্য দেখুন</a></p>';return}
   const sum=l.reduce((t,i)=>t+i.price*i.qty,0)
-  const pays=[['cod','ক্যাশ অন ডেলিভারি',S.cod],['bkash','bKash',S.bkash],['nagad','Nagad',S.nagad],['rocket','Rocket',S.rocket]].filter(x=>x[2])
+  const pays=[['cod','ক্যাশ অন ডেলিভারি',S.cod],['bkash','bKash',S.bkash],['nagad','Nagad',S.nagad],['rocket','Rocket',S.rocket]].filter(x=>x[0]!='cod'||x[2])
   m.innerHTML=`<div class="n">${l.map(i=>`<div class="row">${esc(i.name)} × ${i.qty} <button onclick="add('${i.id}',-1)">−</button> <button onclick="add('${i.id}',1)">+</button></div>`).join('')}</div>
   <form id="f"><h2>চেকআউট</h2>${user?'':gbtn}<input name="name" value="${esc(user?.displayName)}" placeholder="নাম" required maxlength="60"><input name="phone" placeholder="মোবাইল 01XXXXXXXXX" pattern="01[3-9][0-9]{8}" inputmode="numeric" required><textarea name="address" placeholder="পূর্ণ ঠিকানা" required maxlength="300"></textarea>
   <select name="zone"><option value="inside">ঢাকার ভেতরে (৳${+S.inside})</option><option value="outside">ঢাকার বাইরে (৳${+S.outside})</option></select>
-  <fieldset><legend>পেমেন্ট পদ্ধতি</legend>${pays.map((x,n)=>`<label class="pay ${x[0]}"><input type="radio" name="pay" value="${x[0]}" ${n?'':'checked'}>${x[0]==='bkash'?'<span class="pay-logo">bKash</span>':x[0]==='nagad'?'<span class="pay-logo">নগদ</span>':x[0]==='rocket'?'<span class="pay-logo">ROCKET</span>':'<span class="pay-logo">CASH</span>'}<span class="pay-name">${x[1]}</span></label>`).join('')}</fieldset><p id="how"></p><input name="trx" placeholder="Transaction ID" maxlength="20"><h2 id="tot"></h2><button>অর্ডার নিশ্চিত করুন</button></form>`
+  <fieldset><legend>পেমেন্ট পদ্ধতি</legend>${pays.map((x,n)=>`<label class="pay ${x[0]}"><input type="radio" name="pay" value="${x[0]}" ${x[2]?'':'disabled'}>${S[x[0]+'Logo']?`<img src="${esc(S[x[0]+'Logo'])}" alt="" height="32">`:x[0]==='bkash'?'<span class="pay-logo">bKash</span>':x[0]==='nagad'?'<span class="pay-logo">নগদ</span>':x[0]==='rocket'?'<span class="pay-logo">ROCKET</span>':'<span class="pay-logo">CASH</span>'}<span class="pay-name">${x[1]}${x[2]?'':' (নম্বর এখনো যোগ হয়নি)'}</span></label>`).join('')}</fieldset><p id="how"></p><input name="trx" placeholder="Transaction ID" maxlength="20"><h2 id="tot"></h2><button>অর্ডার নিশ্চিত করুন</button></form>`
   const f=$('#f'),e=f.elements
+  const first=[...f.querySelectorAll('[name=pay]')].find(r=>!r.disabled);if(first)first.checked=true;else f.querySelector('fieldset ~ button').disabled=true
   const upd=()=>{const t=sum+ +S[e.zone.value],cod=e.pay.value=='cod';e.trx.hidden=cod;e.trx.required=!cod;$('#how').textContent=cod?'':`${S[e.pay.value]} নম্বরে ৳${t} Send Money করে Transaction ID দিন।`;$('#tot').textContent='সর্বমোট ৳'+t}
   f.onchange=upd;upd()
   f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('button');b.disabled=true
@@ -163,13 +164,14 @@ async function admin(){
     if(!user){m.innerHTML=`<div class="n"><h2>Admin login</h2>${gbtn}</div>`;return}
     if(user.email!==ADMIN_EMAIL){m.innerHTML=`<div class="n"><p>${esc(user.email)} অ্যাডমিন নয়।</p><button onclick="logout()">লগআউট</button></div>`;return}
   }
-  const O=Object.entries(await db('orders')||{}).sort((a,b)=>b[1].at-a[1].at)
+  let raw={},denied=false;try{raw=await db('orders')||{}}catch{denied=true}
+  const O=Object.entries(raw).sort((a,b)=>b[1].at-a[1].at)
   const fields=(p={})=>[['name','Name'],['price','Price','number'],['stock','Stock','number'],['desc','Description']].map(([k,h,t])=>`<input name="${k}" type="${t||'text'}" placeholder="${h}" value="${esc(p[k])}" ${k=='desc'?'':'required'}>`).join('')+`<select name="category" required>${['মুদি','মধু','তেল','চাল'].map(c=>`<option value="${c}" ${p.category==c?'selected':''}>${c}</option>`).join('')}</select>`
   m.innerHTML=`${demo?'<p><b>Demo mode:</b> data shudhu ei phone-e thakbe. Firebase boshan.</p>':''}
+  ${denied?'<p><b>অর্ডার পড়া যাচ্ছে না। Firebase-এ Database Rules Publish করুন।</b></p>':''}<h2>অর্ডার (${O.length}), নতুন ${O.filter(([,o])=>o.status==='Pending').length}</h2>${O.length?'':'<p>এখনো কোনো অর্ডার নেই।</p>'}${O.map(([id,o])=>{const items=Object.values(o.items||{});return `<div class="row"><b>${esc(o.name)}</b> · ${esc(statusBn(o.status))}<br><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>${esc(o.address)}<br>${items.map(i=>`${esc(P[i.id]?.name||i.name)} × ${+i.qty}`).join(', ')}<br>পেমেন্ট: ${esc(o.pay)} ${esc(o.trx)}<br>মোট: ৳${+o.total||0} (আসল দামে ৳${items.reduce((t,i)=>t+(P[i.id]?.price||0)*i.qty,+S[o.zone]||0)})<br><small>${id} · ${new Date(o.at).toLocaleString('bn-BD')}</small><br>${o.status==='Pending'?`<button data-q="${id}" data-v="Confirmed">✅ কনফার্ম করুন</button> <button data-q="${id}" data-v="Cancelled">বাতিল</button>`:''}<select data-o="${id}">${['Pending','Confirmed','Packing','Shipped','Delivered','Cancelled'].map(v=>`<option value="${v}" ${v==o.status?'selected':''}>${statusBn(v)}</option>`).join('')}</select></div>`}).join('')}
+  <h2>পেমেন্ট ও ডেলিভারি</h2><form id="s">${[['bkash','bKash নম্বর'],['nagad','Nagad নম্বর'],['rocket','Rocket নম্বর'],['inside','ঢাকার ভেতরে চার্জ'],['outside','ঢাকার বাইরে চার্জ']].map(([k,h])=>`<label>${h}<input name="${k}" value="${esc(S[k])}"></label>`).join('')}${['bkash','nagad','rocket'].map(k=>`<label>${k} লোগো<input type="file" accept="image/*" name="${k}Logo"></label>`).join('')}<label>Cash on delivery<select name="cod"><option value="1">On</option><option value="" ${S.cod?'':'selected'}>Off</option></select></label><button>Save</button></form>
   <h2>Add product</h2><form data-p="">${fields()}<input name="photo" type="file" accept="image/*" multiple><small>Onek chobi dile protitar jonno alada product hobe (same name, price).</small><button>Upload</button></form>
-  <h2>Products</h2>${Object.entries(P).map(([id,p])=>`<details><summary>${esc(p.name)} (stock ${+p.stock})</summary><form data-p="${id}">${fields(p)}<input name="photo" type="file" accept="image/*"><button>Save</button><button type="button" data-del="${id}">Delete</button></form></details>`).join('')}
-  <h2>অর্ডার রিপোর্ট</h2><div class="grid"><div class="card"><b>${O.length}</b>মোট অর্ডার</div><div class="card"><b>৳${O.reduce((a,[,o])=>a+(Number(o.total)||0),0)}</b>মোট অর্ডার মূল্য</div><div class="card"><b>${O.filter(([,o])=>o.status==='Delivered').length}</b>ডেলিভারি সম্পন্ন</div><div class="card"><b>${O.filter(([,o])=>o.status==='Pending').length}</b>নতুন অর্ডার</div></div><h2>সব অর্ডার (${O.length})</h2>${O.map(([id,o])=>{const items=Object.values(o.items||{});return `<details><summary>${esc(o.name)}, ${esc(statusBn(o.status))} — ৳${Number(o.total||0)}</summary><p>অর্ডার নম্বর: ${id}<br>সময়: ${new Date(o.at).toLocaleString('bn-BD')}<br>${esc(o.phone)}<br>${esc(o.address)}<br>${esc(o.pay)} ${esc(o.trx)}<br>${items.map(i=>`${esc(P[i.id]?.name||i.name)} × ${+i.qty}`).join(', ')}<br>আসল মোট: ৳${items.reduce((t,i)=>t+(P[i.id]?.price||0)*i.qty,+S[o.zone]||0)}</p><select data-o="${id}">${[['Pending','নতুন অর্ডার'],['Confirmed','অর্ডার নিশ্চিত'],['Packing','প্যাকেজিং'],['Shipped','ডেলিভারির পথে'],['Delivered','ডেলিভারি সম্পন্ন'],['Cancelled','বাতিল']].map(([v,l])=>`<option value="${v}" ${v==o.status?'selected':''}>${l}</option>`).join('')}</select></details>`}).join('')}
-  <h2>Payment and delivery</h2><form id="s">${['bkash','nagad','rocket','inside','outside'].map(k=>`<label>${k}<input name="${k}" value="${esc(S[k])}"></label>`).join('')}<label>Cash on delivery<select name="cod"><option value="1">On</option><option value="" ${S.cod?'':'selected'}>Off</option></select></label><button>Save</button></form>`
+  <h2>Products</h2>${Object.entries(P).map(([id,p])=>`<details><summary>${esc(p.name)} (stock ${+p.stock})</summary><form data-p="${id}">${fields(p)}<input name="photo" type="file" accept="image/*"><button>Save</button><button type="button" data-del="${id}">Delete</button></form></details>`).join('')}`
   const run=fn=>async e=>{e.preventDefault();try{await fn();route()}catch{alert('Save hoyni. Login, rules ba storage check korun.')}}
   document.querySelectorAll('form[data-p]').forEach(f=>f.onsubmit=run(async()=>{
     f.querySelector('button').disabled=true
@@ -180,11 +182,15 @@ async function admin(){
       if(file){const s=await shrink(file);await db('img/'+id,'PUT',s);photos[id]=s}
       await db('products/'+id,'PUT',p)}}))
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=run(async()=>{if(!confirm('Delete?'))return;await db('products/'+b.dataset.del,'DELETE');await db('img/'+b.dataset.del,'DELETE')}))
-  document.querySelectorAll('[data-o]').forEach(s=>s.onchange=run(async()=>{
-    const o=Object.fromEntries(O)[s.dataset.o],take=['Confirmed','Shipped','Delivered'].includes(s.value)
+  const setStatus=(oid,value)=>run(async()=>{
+    const o=raw[oid],take=['Confirmed','Packing','Shipped','Delivered'].includes(value)
     if(take!=!!o.taken)for(const i of Object.values(o.items))if(P[i.id])await db('products/'+i.id,'PATCH',{stock:Math.max(0,P[i.id].stock+(take?-i.qty:+i.qty))})
-    await db('orders/'+s.dataset.o,'PATCH',{status:s.value,taken:take});fetch('/api/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.dataset.o,status:s.value})}).catch(()=>{})}))
-  $('#s').onsubmit=run(()=>db('settings','PUT',Object.fromEntries(new FormData($('#s')))))
+    await db('orders/'+oid,'PATCH',{status:value,taken:take});fetch('/api/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:oid,status:value})}).catch(()=>{})})
+  document.querySelectorAll('[data-o]').forEach(x=>x.onchange=e=>setStatus(x.dataset.o,x.value)(e))
+  document.querySelectorAll('[data-q]').forEach(x=>x.onclick=setStatus(x.dataset.q,x.dataset.v))
+  $('#s').onsubmit=run(async()=>{const d={}
+    for(const [k,v] of new FormData($('#s'))){if(!k.endsWith('Logo'))d[k]=v;else if(v.size)d[k]=await shrink(v)}
+    await db('settings','PATCH',d)})
 }
 onhashchange=route;route();initAuth().catch(()=>{})
 </script></body></html>
